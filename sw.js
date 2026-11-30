@@ -1,5 +1,5 @@
 // Service Worker — Treino Ski
-const CACHE = 'treino-ski-v2';
+const CACHE = 'treino-ski-v3';
 const FILES = ['./treino-ski.html'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

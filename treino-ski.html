@@ -117,7 +117,8 @@ textarea{min-height:70px;resize:vertical;}
    CONFIGURAÇÃO DO PLANO
    ========================================================= */
 const LS = { ses:'ski_sessoes_v1', cfg:'ski_cfg_v1', run:'ski_run_v1' };
-const ANCORA = '2026-11-29';      // dia 0 do ciclo = elíptica
+const ANCORA = '2026-12-01';      // dia 0 do ciclo = elíptica
+const INICIO_PLANO = '2026-11-30'; // primeiro dia mostrado (descanso)
 const VIAGEM = '2027-02-06';
 const FASES = [
   {n:1, nome:'Base',       ini:'2026-11-29', fim:'2026-12-19', txt:'Técnica e controlo. Sem saltos no Bloco 2.'},
@@ -125,7 +126,7 @@ const FASES = [
   {n:3, nome:'Pico',       ini:'2027-01-16', fim:'2027-01-31', txt:'Pausas em baixo, trabalho numa perna, elíptica em intervalos.'},
   {n:4, nome:'Redução',    ini:'2027-02-01', fim:'2027-02-05', txt:'Menos volume (~60%). Chegar fresco ao ski.'}
 ];
-const JANELAS_TESTE = ['2026-11-29','2026-12-20','2027-01-16','2027-01-31'];
+const JANELAS_TESTE = ['2026-12-01','2026-12-19','2027-01-15','2027-01-30'];
 
 const TIPOS = {
   skiA:{nome:'Ski A', desc:'Força das pernas + potência'},
@@ -278,7 +279,11 @@ function lsGet(k,def){ try{ const v=JSON.parse(localStorage.getItem(k)); return 
 function lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 function getSessoes(){ return lsGet(LS.ses, []); }
 function setSessoes(l){ lsSet(LS.ses, l); }
-function getCfg(){ return Object.assign({ mochila:5, offset:0, abFlip:false }, lsGet(LS.cfg, {})); }
+function getCfg(){
+  const c = Object.assign({ mochila:5, offset:0, abFlip:false }, lsGet(LS.cfg, {}));
+  if(c.v !== 2){ c.offset=0; c.abFlip=false; c.v=2; lsSet(LS.cfg, c); }  // novo início do ciclo (1 dez)
+  return c;
+}
 function setCfg(c){ lsSet(LS.cfg, c); }
 
 /* =========================================================
@@ -294,7 +299,7 @@ function planoDia(s){
   if(s > VIAGEM) return {tipo:'fim'};
   const cfg=getCfg();
   const i = diffDays(ANCORA, s) - cfg.offset;
-  if(i < 0) return {tipo:'antes'};
+  if(i < 0) return {tipo: s>=INICIO_PLANO ? 'desc' : 'antes'};
   const r = i % 3;
   if(r===0) return {tipo:'elip'};
   if(r===2) return {tipo:'desc'};
@@ -790,8 +795,8 @@ function htmlHome(){
 }
 function descartar(){ if(confirm('Descartar o treino em curso?')){ limparRun(); render(); } }
 function htmlPlano(){
-  const d=hoje(); let h=`<h1 style="margin-bottom:4px">Plano</h1><p class="muted">29 nov → 6 fev · elíptica → treino → descanso</p>`;
-  let s=ANCORA, faseAtual=null, feitos=0, previstos=0;
+  const d=hoje(); let h=`<h1 style="margin-bottom:4px">Plano</h1><p class="muted">30 nov → 6 fev · elíptica → treino → descanso</p>`;
+  let s=INICIO_PLANO, faseAtual=null, feitos=0, previstos=0;
   const rows=[];
   while(s<=VIAGEM){
     const f=faseDe(s), p=planoDia(s);
@@ -815,7 +820,7 @@ function htmlHist(){
   const T=testes(), L=getSessoes().slice().reverse();
   let h=`<h1 style="margin-bottom:12px">Progresso</h1>`;
   h+=`<div class="card"><div class="eyebrow" style="margin-bottom:8px">Testes</div>`;
-  if(!T.length) h+=`<p class="muted">Ainda sem testes. São feitos automaticamente no fim da elíptica em 29 nov, 20 dez, 16 jan e 31 jan (ou em "Só testes").</p>`;
+  if(!T.length) h+=`<p class="muted">Ainda sem testes. São feitos automaticamente no fim da elíptica em 1 dez, 19 dez, 15 jan e 30 jan (ou em "Só testes").</p>`;
   else{
     const dlt=(a,b)=> (a==null||b==null)?'':(a>b?`<span class="up"> ▲${a-b}</span>`:a<b?`<span class="down"> ▼${b-a}</span>`:'');
     h+=`<table class="tbl"><tr><th>Data</th><th>Wall sit</th><th>Eq. D</th><th>Eq. E</th><th>Skaters</th></tr>`+
@@ -863,7 +868,7 @@ function htmlCfg(){
     <input type="file" id="imp" accept="application/json,.json" style="display:none" onchange="importar(this)">
     <button class="btn" onclick="testarSom()">🔊 Testar som</button>
     <button class="btn danger" onclick="apagarTudo()">Apagar todos os dados</button></div>
-  <p class="faint" style="text-align:center">Treino Ski · v1.1</p>`;
+  <p class="faint" style="text-align:center">Treino Ski · v1.2</p>`;
 }
 function proximoTreino(){ let s=hoje(); for(let i=0;i<6;i++){ const p=planoDia(s); if(p.tipo==='skiA'||p.tipo==='skiB'){ if(!feito(s,p.tipo)) return TIPOS[p.tipo].nome+' ('+fmtData(s,true)+')'; } s=addDays(s,1);} return '—'; }
 function guardarCfg(){ const c=getCfg(); c.mochila=num(document.getElementById('cfgMochila').value)||0; setCfg(c); mostrarToast('Guardado'); }
