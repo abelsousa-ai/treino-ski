@@ -331,7 +331,7 @@ function estimativa(tipo,f){
    ========================================================= */
 let audioCtx=null;
 function initAudio(){
-  try{ if(navigator.audioSession) navigator.audioSession.type='playback'; }catch(e){}
+  try{ if(navigator.audioSession) navigator.audioSession.type='ambient'; }catch(e){}
   try{
     if(!audioCtx){ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; audioCtx=new AC(); }
     if(audioCtx.state==='suspended') audioCtx.resume();
@@ -868,7 +868,7 @@ function htmlCfg(){
     <input type="file" id="imp" accept="application/json,.json" style="display:none" onchange="importar(this)">
     <button class="btn" onclick="testarSom()">🔊 Testar som</button>
     <button class="btn danger" onclick="apagarTudo()">Apagar todos os dados</button></div>
-  <p class="faint" style="text-align:center">Treino Ski · v1.2</p>`;
+  <p class="faint" style="text-align:center">Treino Ski · v1.3</p>`;
 }
 function proximoTreino(){ let s=hoje(); for(let i=0;i<6;i++){ const p=planoDia(s); if(p.tipo==='skiA'||p.tipo==='skiB'){ if(!feito(s,p.tipo)) return TIPOS[p.tipo].nome+' ('+fmtData(s,true)+')'; } s=addDays(s,1);} return '—'; }
 function guardarCfg(){ const c=getCfg(); c.mochila=num(document.getElementById('cfgMochila').value)||0; setCfg(c); mostrarToast('Guardado'); }
