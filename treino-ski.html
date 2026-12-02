@@ -372,7 +372,7 @@ let tickTimer = null;
    CONSTRUÇÃO DOS PASSOS
    ========================================================= */
 function segsTempoEx(ex, alvo){
-  const s=[{lbl:'Prepara', type:'prep', dur:3}];
+  const s=[{lbl:'Prepara', type:'prep', dur:5}];
   if(ex.lado){ s.push({lbl:'Lado direito',type:'work',dur:alvo}); s.push({lbl:'Troca de lado',type:'prep',dur:5}); s.push({lbl:'Lado esquerdo',type:'work',dur:alvo}); }
   else s.push({lbl:ex.nome,type:'work',dur:alvo});
   return s;
@@ -429,9 +429,9 @@ function construirPassos(tipo, f, comTeste){
       }
     });
     const ip=IPARAM[f.n-1];
-    p.push({k:'block', id:'interv', titulo:'Bloco 2 · Potência', sub:ip.rondas+' rondas · '+ip.w+' s / '+ip.r+' s', segs:segsIntervalos(tipo,f), autoNext:true});
+    p.push({k:'block', id:'interv', titulo:'Bloco 2 · Potência', sub:ip.rondas+' rondas · '+ip.w+' s / '+ip.r+' s', segs:segsIntervalos(tipo,f), autoNext:true, autoStart:true});
     p.push({k:'arref'});
-    p.push({k:'block', id:'along', titulo:'Alongamentos', sub:'30 s cada', segs:segsAlong(), autoNext:true});
+    p.push({k:'block', id:'along', titulo:'Alongamentos', sub:'30 s cada', segs:segsAlong(), autoNext:true, autoStart:true});
   } else if(tipo==='elip'){
     p.push({k:'block', id:'elip', titulo:'Elíptica 20 min', sub:descElip(f), segs:segsElip(f),
       cue: f.n===3 ? 'Forte = ritmo que só te deixa dizer frases curtas. Leve = recuperação ativa.' : 'Ritmo em que consegues falar, mas com esforço.',
@@ -466,7 +466,7 @@ function iniciarTreino(tipo, data){
 }
 function salvarRun(){ if(run){ const c=Object.assign({},run,{t:{}}); lsSet(LS.run,c); } }
 function limparRun(){ run=null; try{ localStorage.removeItem(LS.run); }catch(e){} pararTick(); largarWakeLock(); }
-function retomar(){ const r=lsGet(LS.run,null); if(!r) return; run=r; run.t={}; pedirWakeLock(); renderRun(); }
+function retomar(){ const r=lsGet(LS.run,null); if(!r) return; run=r; run.t={}; run.semAuto=true; pedirWakeLock(); renderRun(); }
 function passoAtual(){ return run ? run.passos[run.idx] : null; }
 function faseRun(){ return FASES[run.fase-1]; }
 
@@ -480,7 +480,7 @@ function seguinte(){
   const st=passoAtual();
   if(st && st.id==='interv') run.interv = { completo: !!run.t.done, rondas: IPARAM[run.fase-1].rondas, w:IPARAM[run.fase-1].w, r:IPARAM[run.fase-1].r };
   if(run.idx < run.passos.length-1) run.idx++;
-  run.t={}; salvarRun(); renderRun();
+  run.t={}; run.semAuto=false; salvarRun(); renderRun();
 }
 function anterior(){ if(!run || run.idx===0) return; lerCampos(); run.idx--; run.t={}; salvarRun(); renderRun(); }
 
@@ -488,7 +488,7 @@ function anterior(){ if(!run || run.idx===0) return; lerCampos(); run.idx--; run
 function decorrido(){ const t=run.t; if(!t.start) return 0; return Math.max(0, ((t.pausedAt||now()) - t.start - (t.pausedTotal||0))/1000); }
 function total(st){ return st.segs.reduce((a,x)=>a+x.dur,0); }
 function segEm(st,e){ let acc=0; for(let i=0;i<st.segs.length;i++){ const s=st.segs[i]; if(e<acc+s.dur) return {i,s,rem:acc+s.dur-e,acc}; acc+=s.dur; } return null; }
-function iniciarTempo(){ initAudio(); run.t={start:now(), pausedTotal:0, lastSeg:-1, lastBeep:null}; iniciarTick(); tick(); atualizarBotoes(); }
+function iniciarTempo(){ initAudio(); if(run) run.semAuto=false; run.t={start:now(), pausedTotal:0, lastSeg:-1, lastBeep:null}; iniciarTick(); tick(); atualizarBotoes(); }
 function pausar(){ const t=run.t; if(!t.start||t.done) return; if(t.pausedAt){ t.pausedTotal+=now()-t.pausedAt; t.pausedAt=null; } else t.pausedAt=now(); atualizarBotoes(); tick(); }
 function iniciarTick(){ pararTick(); tickTimer=setInterval(tick,200); }
 function pararTick(){ if(tickTimer){ clearInterval(tickTimer); tickTimer=null; } }
@@ -566,9 +566,12 @@ function renderRun(){
     <div class="run-body">${corpo}</div></div></div>`;
   if(st.k==='block'){
     if(run.t.start && !run.t.done){ run.t.lastSeg=-2; iniciarTick(); tick(); }
-    else if(st.auto && !run.t.start && !run.t.done){ iniciarTempo(); }
+    else if((st.auto || (st.autoStart && !run.semAuto)) && !run.t.start && !run.t.done){ iniciarTempo(); }
   }
-  if(st.k==='ex' && EX[st.ex].tipo==='tempo' && run.t.start && !run.t.done){ iniciarTick(); tick(); }
+  if(st.k==='ex' && EX[st.ex].tipo==='tempo'){
+    if(run.t.start && !run.t.done){ iniciarTick(); tick(); }
+    else if(!run.t.start && !run.semAuto){ iniciarTempo(); }
+  }
   if(st.k==='sw' && run.t.start && !run.t.stopped) iniciarTick();
 }
 function desenharSeg(st,info){
@@ -686,7 +689,7 @@ function htmlEx(st){
     ${kgCampo}
     <div class="spacer"></div>
     <div id="tbtns">${botoesTempo()}</div>
-    ${run.t.start?`<button class="btn ghost" style="margin-top:8px" onclick="terminarJa()">■ Terminar já (regista o tempo feito)</button>`:`<button class="btn ghost" style="margin-top:8px" onclick="saltarSemReg()">Saltar ›</button>`}`;
+    ${run.semAuto?`<button class="btn ghost" style="margin-top:8px" onclick="saltarSemReg()">Saltar ›</button>`:`<button class="btn ghost" style="margin-top:8px" onclick="terminarJa()">■ Terminar já (regista o tempo feito)</button>`}`;
 }
 function saltarSemReg(){ pararTick(); seguinte(); }
 function stepRep(d){ const r=document.getElementById('reps'); r.value=Math.max(0,(Number(r.value)||0)+d); }
@@ -868,7 +871,7 @@ function htmlCfg(){
     <input type="file" id="imp" accept="application/json,.json" style="display:none" onchange="importar(this)">
     <button class="btn" onclick="testarSom()">🔊 Testar som</button>
     <button class="btn danger" onclick="apagarTudo()">Apagar todos os dados</button></div>
-  <p class="faint" style="text-align:center">Treino Ski · v1.3</p>`;
+  <p class="faint" style="text-align:center">Treino Ski · v1.4</p>`;
 }
 function proximoTreino(){ let s=hoje(); for(let i=0;i<6;i++){ const p=planoDia(s); if(p.tipo==='skiA'||p.tipo==='skiB'){ if(!feito(s,p.tipo)) return TIPOS[p.tipo].nome+' ('+fmtData(s,true)+')'; } s=addDays(s,1);} return '—'; }
 function guardarCfg(){ const c=getCfg(); c.mochila=num(document.getElementById('cfgMochila').value)||0; setCfg(c); mostrarToast('Guardado'); }
